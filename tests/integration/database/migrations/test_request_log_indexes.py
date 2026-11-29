@@ -62,6 +62,7 @@ AGENT_IDENTITY_MIGRATION: Final = "20260921190000_agent_identity"
 KILLED_MIGRATION: Final = "20991231000000_killed_at_the_deploy_time_limit"
 API_KEY_INDEX: Final = "LiteLLM_SpendLogs_api_key_startTime_idx"
 CALL_ID_INDEX: Final = "LiteLLM_SpendLogs_litellm_call_id_idx"
+DEDUP_INDEX: Final = "LiteLLM_SpendLogs_startTime_request_id_litellm_call_id_idx"
 PARTITIONED_PARENT_ERROR: Final = 'cannot create index on partitioned table "LiteLLM_SpendLogs" concurrently'
 ORIGINAL_MIGRATION_SQL: Final = MappingProxyType(
     {
@@ -277,14 +278,16 @@ class _OidRow:
 
 
 def _index_validity(database_url: str, suffix: str) -> Mapping[str, bool]:
-    """index name -> indisvalid for every index ending in `suffix` on the SpendLogs parent or one of its partitions."""
+    """Index validity by name for the canonical index on SpendLogs and its partitions."""
     with psycopg.connect(database_url) as conn, conn.cursor(row_factory=class_row(_IndexRow)) as cursor:
         rows: Final = cursor.execute(
             "SELECT c.relname AS name, i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
-            "WHERE c.relname LIKE %s AND (i.indrelid = to_regclass('\"LiteLLM_SpendLogs\"') OR i.indrelid IN "
+            "JOIN pg_class t ON t.oid = i.indrelid "
+            "WHERE c.relname = t.relname || '_' || %s AND "
+            "(i.indrelid = to_regclass('\"LiteLLM_SpendLogs\"') OR i.indrelid IN "
             "(SELECT inhrelid FROM pg_inherits WHERE inhparent = to_regclass('\"LiteLLM_SpendLogs\"'))) "
             "ORDER BY c.relname",
-            (f"%{suffix}",),
+            (suffix,),
         ).fetchall()
     return MappingProxyType({row.name: row.valid for row in rows})
 
@@ -443,7 +446,9 @@ def test_a_database_that_applied_the_original_migration_files_sees_no_pending_mi
     assert _migration_job(use_v2_resolver) is True
 
     assert _ledger(scratch_database) == before
-    assert _index_oids(scratch_database) == oids
+    after: Final = _index_oids(scratch_database)
+    assert after.keys() - oids.keys() == {DEDUP_INDEX}
+    assert {name: oid for name, oid in after.items() if name != DEDUP_INDEX} == oids
 
 
 @requires_db
