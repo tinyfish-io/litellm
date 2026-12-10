@@ -6,6 +6,7 @@ import i18n from "@/i18n/i18n";
 export type PaletteScope = "keys" | "global";
 
 export interface PaletteNavItem {
+  disabledReason?: string;
   key: string;
   label: string;
   section: string;
@@ -37,6 +38,7 @@ export const flattenNavItems = (groups: readonly MenuGroup[], term: Term = keepT
             section: term(sectionText(group.groupLabel)),
             route: routeOf(item),
             icon: item.icon,
+            ...(item.disabledReason ? { disabledReason: item.disabledReason } : {}),
           },
         ];
       });
