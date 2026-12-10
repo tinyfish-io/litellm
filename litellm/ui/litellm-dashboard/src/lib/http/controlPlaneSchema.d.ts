@@ -237,10 +237,16 @@ export interface paths {
         /**
          * Put Key
          * @description Replace managed limits on selected adopted targets. Omit a field to leave it unmanaged.
+         *
+         *     Reconciliation deletes the regional key on an adopted target left out of `dataplanes`.
          */
         put: operations["put_key_api_v1_fleet_keys__fleet_key_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Key
+         * @description Write desired state absent as a new revision. Reconciliation deletes the virtual key on every target dataplane.
+         */
+        delete: operations["delete_key_api_v1_fleet_keys__fleet_key_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -257,6 +263,26 @@ export interface paths {
         get: operations["key_detail_api_v1_fleet_keys__fleet_key_id__desired_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fleet/keys/{fleet_key_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Key
+         * @description Stop managing the virtual key on the given dataplanes, or on all of them, without deleting it there.
+         */
+        post: operations["release_key_api_v1_fleet_keys__fleet_key_id__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -350,11 +376,15 @@ export interface paths {
         get?: never;
         /**
          * Put Model
-         * @description Set managed configuration and targets without deleting deployments on removed targets.
+         * @description Set managed configuration and targets. Reconciliation deletes the deployment on a removed target.
          */
         put: operations["put_model_api_v1_fleet_models__fleet_model_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Model
+         * @description Write desired state absent as a new revision. Reconciliation deletes the deployment on every target dataplane.
+         */
+        delete: operations["delete_model_api_v1_fleet_models__fleet_model_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -371,6 +401,26 @@ export interface paths {
         get: operations["model_detail_api_v1_fleet_models__fleet_model_id__desired_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fleet/models/{fleet_model_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Model
+         * @description Stop managing the deployment on the given dataplanes, or on all of them, without deleting it there.
+         */
+        post: operations["release_model_api_v1_fleet_models__fleet_model_id__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -454,6 +504,30 @@ export interface paths {
          */
         put: operations["put_team_api_v1_fleet_teams__fleet_team_id__put"];
         post?: never;
+        /**
+         * Delete Team
+         * @description Write desired state absent as a new revision. Reconciliation deletes the team on every target dataplane. The dataplane also deletes the team's keys.
+         */
+        delete: operations["delete_team_api_v1_fleet_teams__fleet_team_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fleet/teams/{fleet_team_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Team
+         * @description Stop managing the team on the given dataplanes, or on all of them, without deleting it there.
+         */
+        post: operations["release_team_api_v1_fleet_teams__fleet_team_id__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -759,6 +833,11 @@ export interface components {
             adopted_dataplanes: string[];
             /** Dataplanes */
             dataplanes: string[];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             desired: components["schemas"]["FleetKeyLimits"] | null;
             /** Fleet Key Id */
             fleet_key_id: string;
@@ -801,6 +880,11 @@ export interface components {
         FleetKeyStatus: {
             /** Dataplanes */
             dataplanes: components["schemas"]["KeyDataplaneStatus"][];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Key Id */
             fleet_key_id: string;
             /** Key Alias */
@@ -812,6 +896,11 @@ export interface components {
         FleetKeySummary: {
             /** Dataplanes */
             dataplanes: string[];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Key Id */
             fleet_key_id: string;
             /** Key Alias */
@@ -860,6 +949,11 @@ export interface components {
         FleetModelDetail: {
             /** Dataplanes */
             dataplanes: string[];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             desired: components["schemas"]["FleetModelConfig"] | null;
             /** Fleet Model Id */
             fleet_model_id: string;
@@ -901,6 +995,11 @@ export interface components {
         FleetModelStatus: {
             /** Dataplanes */
             dataplanes: components["schemas"]["ModelDataplaneStatus"][];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Model Id */
             fleet_model_id: string;
             /** Model Name */
@@ -916,6 +1015,11 @@ export interface components {
         FleetModelSummary: {
             /** Dataplanes */
             dataplanes: string[];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Model Id */
             fleet_model_id: string;
             /** Model Name */
@@ -937,6 +1041,20 @@ export interface components {
             partial: boolean;
             /** Unreachable */
             unreachable: components["schemas"]["UnreachableDataplane"][];
+        };
+        /** FleetRelease */
+        FleetRelease: {
+            /**
+             * Dataplanes
+             * @description Dataplanes to release. Leave empty to release every target and forget the resource.
+             * @default []
+             */
+            dataplanes: string[];
+        };
+        /** FleetReleased */
+        FleetReleased: {
+            /** Remaining */
+            remaining: string[];
         };
         /** FleetTeam */
         FleetTeam: {
@@ -1011,7 +1129,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "pending" | "applied" | "drifted" | "unreachable";
+            state: "pending" | "applied" | "drifted" | "unreachable" | "deleted";
             /** Team Id */
             team_id: string;
         };
@@ -1019,6 +1137,11 @@ export interface components {
         FleetTeamStatus: {
             /** Dataplanes */
             dataplanes: components["schemas"]["FleetTeamDataplaneStatus"][];
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             desired: components["schemas"]["FleetTeamBudget"] | null;
             /** Fleet Team Id */
             fleet_team_id: string;
@@ -1088,7 +1211,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "pending" | "unreachable" | "applied" | "drifted" | "error";
+            state: "pending" | "unreachable" | "applied" | "drifted" | "error" | "deleted";
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1099,6 +1222,11 @@ export interface components {
         };
         /** ManagedFleetKey */
         ManagedFleetKey: {
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Key Id */
             fleet_key_id: string;
             /** Key Alias */
@@ -1108,6 +1236,11 @@ export interface components {
         };
         /** ManagedFleetModel */
         ManagedFleetModel: {
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             /** Fleet Model Id */
             fleet_model_id: string;
             /** Model Name */
@@ -1121,6 +1254,11 @@ export interface components {
         };
         /** ManagedFleetTeam */
         ManagedFleetTeam: {
+            /**
+             * Deleted
+             * @default false
+             */
+            deleted: boolean;
             desired: components["schemas"]["FleetTeamBudget"] | null;
             /** Fleet Team Id */
             fleet_team_id: string;
@@ -1169,7 +1307,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "pending" | "unreachable" | "applied" | "drifted" | "error";
+            state: "pending" | "unreachable" | "applied" | "drifted" | "error" | "deleted";
         };
         /** OcsfAuditListResponse */
         OcsfAuditListResponse: {
@@ -2081,6 +2219,37 @@ export interface operations {
             };
         };
     };
+    delete_key_api_v1_fleet_keys__fleet_key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetKeyStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     key_detail_api_v1_fleet_keys__fleet_key_id__desired_get: {
         parameters: {
             query?: never;
@@ -2099,6 +2268,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FleetKeyDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_key_api_v1_fleet_keys__fleet_key_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FleetRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetReleased"];
                 };
             };
             /** @description Validation Error */
@@ -2281,6 +2485,37 @@ export interface operations {
             };
         };
     };
+    delete_model_api_v1_fleet_models__fleet_model_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetModelStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     model_detail_api_v1_fleet_models__fleet_model_id__desired_get: {
         parameters: {
             query?: never;
@@ -2299,6 +2534,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FleetModelDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_model_api_v1_fleet_models__fleet_model_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FleetRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetReleased"];
                 };
             };
             /** @description Validation Error */
@@ -2439,6 +2709,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedFleetTeam"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_team_api_v1_fleet_teams__fleet_team_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetTeamStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_team_api_v1_fleet_teams__fleet_team_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet_team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FleetRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetReleased"];
                 };
             };
             /** @description Validation Error */
