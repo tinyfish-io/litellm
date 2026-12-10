@@ -49,7 +49,7 @@ test("one session switches live dataplanes through the control plane", async ({ 
   const navigation = page.getByRole("complementary");
   const modelsLink = navigation.getByRole("link", { name: "Models", exact: true });
   await expect(modelsLink).toHaveAttribute("data-active", "");
-  await expect(navigation.getByText("Virtual Keys", { exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "Virtual Keys", exact: true })).toHaveAttribute("href", /\/control-plane\/fleet-keys\/?$/);
   expect(requests.some((url) => url.pathname.includes("/proxy/"))).toBe(false);
   await expect(options.last()).not.toHaveText(/checking health/i);
   await proof(page, "control-plane-picker");
@@ -78,7 +78,7 @@ test("one session switches live dataplanes through the control plane", async ({ 
   expect(requests.filter((url) => url.pathname === `${prefix}/auth/login`)).toHaveLength(1);
 
   await picker.selectOption("");
-  await expect(navigation.getByText("Virtual Keys", { exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "Virtual Keys", exact: true })).toHaveAttribute("href", /\/control-plane\/fleet-keys\/?$/);
   await expect(modelsLink).toHaveAttribute("data-active", "");
   for (const [label, route, file] of [
     ["Teams", "/fleet/teams", "fleet-teams"],
@@ -87,6 +87,7 @@ test("one session switches live dataplanes through the control plane", async ({ 
     ["Roles", "/roles", "roles"],
     ["Audit Log", "/audit", "audit-log"],
     ["Models", "/fleet/models", "fleet-models"],
+    ["Virtual Keys", "/fleet/keys", "fleet-keys"],
   ]) {
     const click = () => navigation.getByRole("link", { name: label, exact: true }).click();
     if (route === "/dataplanes") await click();
