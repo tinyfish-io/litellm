@@ -6664,13 +6664,24 @@ async def personal_key_owner_teams_with_status(
     MCP server, MCP tool and agent access from under ``personal_key_model_access_from_teams``."""
     if valid_token.user_id is None or prisma_client is None or user_api_key_cache is None or proxy_logging_obj is None:
         return PersonalKeyOwnerTeams(teams=(), unreadable=False, withheld=())
-    owner: Final = await _personal_key_owner(
-        valid_token=valid_token,
-        prisma_client=prisma_client,
-        user_api_key_cache=user_api_key_cache,
-        proxy_logging_obj=proxy_logging_obj,
-        check_db_only=check_db_only,
-    )
+    try:
+        owner: Final = await get_user_object(
+            user_id=valid_token.user_id,
+            prisma_client=prisma_client,
+            user_api_key_cache=user_api_key_cache,
+            user_id_upsert=False,
+            parent_otel_span=valid_token.parent_otel_span,
+            proxy_logging_obj=proxy_logging_obj,
+            check_db_only=check_db_only,
+        )
+    except UserNotFoundError:
+        return PersonalKeyOwnerTeams(teams=(), unreadable=False, withheld=())
+    except Exception as e:  # noqa: BLE001  # fail closed: an owner that cannot be loaded grants nothing
+        verbose_proxy_logger.warning(
+            "Personal key team model access: owner lookup failed, granting nothing: %s",
+            e,
+        )
+        return PersonalKeyOwnerTeams(teams=(), unreadable=True, withheld=())
     if owner is None:
         return PersonalKeyOwnerTeams(teams=(), unreadable=False, withheld=())
     team_ids: Final = tuple(team_id for team_id in dict.fromkeys(owner.teams) if team_id and team_id != UI_TEAM_ID)

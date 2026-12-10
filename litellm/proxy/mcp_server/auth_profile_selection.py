@@ -23,7 +23,7 @@ from litellm.types.mcp_server.auth_profile import (
     StaticAuthProfile,
     profile_id_key,
 )
-from litellm.types.mcp_server.auth_profile_grants import ProfileGrants, UnreadableGrants
+from litellm.types.mcp_server.auth_profile_grants import ConflictingProfileGrant, ProfileGrants, UnreadableGrants
 from litellm.types.mcp_server.mcp_server_manager import MCPServer
 
 _CLEARED_BY_PROFILE: Final = MappingProxyType(
@@ -150,6 +150,8 @@ def _takes_profiles(server: MCPServer) -> bool:
 
 def select_auth_profile(server: MCPServer, carriers: Sequence[ProfileGrants]) -> MCPAuthProfile | ProfileRefusal | None:
     granted: Final = next((carrier[server.server_id] for carrier in carriers if server.server_id in carrier), None)
+    if isinstance(granted, ConflictingProfileGrant):
+        return AmbiguousProfile(server.server_id, ", ".join(granted.profile_ids))
     if granted is None or profile_id_key(granted) == RESERVED_PROFILE_ID:
         return None
     if not _takes_profiles(server):
