@@ -8,8 +8,13 @@ import useIsOrgAdmin from "@/app/(dashboard)/hooks/useIsOrgAdmin";
 import { isAdminRole, isUserTeamAdminForAnyTeam } from "@/utils/roles";
 import { useLensService } from "@/components/lens/useLensService";
 import { menuGroups, visibleMenuGroups, type MenuVisibilityContext } from "@/components/LeftNav";
+import { useTranslation } from "react-i18next";
+import { useControlPlane } from "@/contexts/ControlPlaneContext";
+import { controlPlaneMenuGroups } from "@/components/ControlPlaneSidebar";
 
 export const useVisibleMenuGroups = () => {
+  const controlPlane = useControlPlane();
+  const { t } = useTranslation();
   const { userId, userRole, isViewOnly } = useAuthorized();
   const isOrgAdmin = useIsOrgAdmin();
   const { data: teams } = useTeams({ enabled: false });
@@ -20,6 +25,7 @@ export const useVisibleMenuGroups = () => {
   const isTeamAdmin = useMemo(() => isUserTeamAdminForAnyTeam(teams ?? null, userId ?? ""), [teams, userId]);
 
   return useMemo(() => {
+    if (controlPlane) return controlPlaneMenuGroups(menuGroups, controlPlane, t);
     const context: MenuVisibilityContext = {
       userRole,
       isViewOnly,
@@ -33,5 +39,5 @@ export const useVisibleMenuGroups = () => {
       allowVectorStoresForTeamAdmins: Boolean(values?.allow_vector_stores_for_team_admins),
     };
     return visibleMenuGroups(menuGroups, context);
-  }, [isOrgAdmin, isTeamAdmin, isViewOnly, lensConnected, userRole, values]);
+  }, [controlPlane, isOrgAdmin, isTeamAdmin, isViewOnly, lensConnected, t, userRole, values]);
 };

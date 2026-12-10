@@ -26,6 +26,9 @@ import { DEBOUNCE_WAIT_MS } from "@/utils/debounceConstants";
 import { keyDetailHref } from "@/utils/entityLinks";
 import { routeSegmentForPathname, uiHref } from "@/utils/uiHref";
 import type { KeyResponse } from "@/components/key_team_helpers/key_list";
+import { useControlPlane } from "@/contexts/ControlPlaneContext";
+import { controlPlaneModeHref } from "@/lib/controlPlaneModeUrl";
+import { controlPlanePageReason } from "@/lib/controlPlaneNavigation";
 import { useVisibleMenuGroups } from "./useVisibleMenuGroups";
 import { flattenNavItems, matchNavItems, paletteScopeForRoute, type PaletteNavItem, type PaletteScope } from "./utils";
 
@@ -92,12 +95,16 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
 
 function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }) {
   const { t } = useTranslation();
+  const controlPlane = useControlPlane();
+  const keysUnavailable = Boolean(controlPlane && controlPlanePageReason("api-keys", controlPlane, t));
   const pathname = usePathname();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   useActiveDescendantOnSelectedRow(inputRef);
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<PaletteScope>(() => paletteScopeForRoute(routeSegmentForPathname(pathname)));
+  const [scope, setScope] = useState<PaletteScope>(() =>
+    keysUnavailable ? "global" : paletteScopeForRoute(routeSegmentForPathname(pathname)),
+  );
   const [debouncedQuery] = useDebouncedValue(query, { wait: DEBOUNCE_WAIT_MS });
   const trimmedQuery = query.trim();
   const debouncedSearch = debouncedQuery.trim();
@@ -132,7 +139,7 @@ function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }
       id: `page:${page.route}`,
       kind: "page",
       title: page.label,
-      subtitle: page.section,
+      subtitle: page.disabledReason ?? page.section,
       icon: page.icon ?? <FileText />,
       typeLabel: "shell.commandPalette.types.page",
       page,
@@ -141,7 +148,9 @@ function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }
 
     if (scope === "global") {
       const showSearchKeysAction =
-        !trimmedQuery || t("shell.commandPalette.searchKeys.title").toLowerCase().includes(trimmedQuery.toLowerCase());
+        !keysUnavailable &&
+        (!trimmedQuery ||
+          t("shell.commandPalette.searchKeys.title").toLowerCase().includes(trimmedQuery.toLowerCase()));
       const searchKeysAction: PaletteEntry = {
         id: "action:search-keys",
         kind: "search-keys",
@@ -204,11 +213,24 @@ function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }
       { heading: t("shell.commandPalette.groups.actions"), entries: [filterAction] },
       ...pagesGroups,
     ];
-  }, [hasKeyError, isLoadingKeys, keyResults.data?.keys, navMatches, scope, t, teamAliases, trimmedQuery]);
+  }, [
+    hasKeyError,
+    isLoadingKeys,
+    keyResults.data?.keys,
+    keysUnavailable,
+    navMatches,
+    scope,
+    t,
+    teamAliases,
+    trimmedQuery,
+  ]);
 
   const resultSet = [scope, query, isLoadingKeys].join("\n");
   const [highlight, setHighlight] = useState<{ value: string; resultSet: string } | null>(null);
-  const highlightedValue = highlight?.resultSet === resultSet ? highlight.value : groups[0]?.entries[0]?.id ?? "";
+  const initialHighlight = groups
+    .flatMap(({ entries }) => entries)
+    .find((entry) => entry.kind !== "page" || !entry.page.disabledReason);
+  const highlightedValue = highlight?.resultSet === resultSet ? highlight.value : initialHighlight?.id ?? "";
 
   const activate = (entry: PaletteEntry) => {
     switch (entry.kind) {
@@ -225,7 +247,7 @@ function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }
         setScope("keys");
         return;
       case "page":
-        router.push(uiHref(entry.page.route));
+        router.push(controlPlaneModeHref(uiHref(entry.page.route), { dataplane: controlPlane?.selected }));
         setOpen(false);
         return;
     }
@@ -281,7 +303,12 @@ function CommandPaletteContent({ setOpen }: { setOpen: (open: boolean) => void }
         {groups.map((group) => (
           <CommandGroup key={group.heading} heading={group.heading}>
             {group.entries.map((entry) => (
-              <CommandItem key={entry.id} value={entry.id} onSelect={() => activate(entry)}>
+              <CommandItem
+                key={entry.id}
+                value={entry.id}
+                disabled={entry.kind === "page" && Boolean(entry.page.disabledReason)}
+                onSelect={() => activate(entry)}
+              >
                 {entry.icon}
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="max-w-full shrink-0 truncate">{entry.title}</span>
